@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<link rel="icon" href="data:,">
+<title>腧穴 · 3D 定位</title>
+<style>
+  :root{
+    --bg:#0b0f14; --panel:rgba(18,24,32,.86); --line:rgba(255,255,255,.09);
+    --txt:#e8eef5; --dim:#8796a8; --sel:#3fd8a8; --warn:#ffb454;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;overscroll-behavior:none}
+  #stage{position:fixed;inset:0;touch-action:none}
+  canvas{display:block}
+
+  #top{position:fixed;left:0;right:0;top:0;height:54px;display:flex;align-items:center;gap:10px;
+    padding:0 12px;z-index:20;pointer-events:none;
+    background:linear-gradient(180deg,rgba(11,15,20,.92),rgba(11,15,20,0))}
+  #top>*{pointer-events:auto}
+  #title{font-size:15px;font-weight:650;letter-spacing:.3px;white-space:nowrap}
+  #title b{color:var(--sel)}
+  #title small{color:var(--dim);font-weight:400;font-size:12px;margin-left:8px}
+  #burger{display:none;width:34px;height:34px;border-radius:9px;border:1px solid var(--line);
+    background:var(--panel);color:var(--txt);align-items:center;justify-content:center;cursor:pointer}
+
+  #side{position:fixed;left:0;top:54px;bottom:0;width:200px;z-index:15;overflow-y:auto;
+    padding:2px 8px 120px;scrollbar-width:thin;transition:transform .24s ease}
+  #side::-webkit-scrollbar{width:4px}
+  #side::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:4px}
+  .mf{background:var(--panel);border:1px solid var(--line);border-radius:11px;margin-bottom:7px;
+    overflow:hidden;backdrop-filter:blur(10px)}
+  .mf-h{display:flex;align-items:center;gap:7px;padding:8px 10px;cursor:pointer;font-size:13px;user-select:none}
+  .mf-h:hover{background:rgba(255,255,255,.045)}
+  .sw{width:9px;height:9px;border-radius:50%;flex:0 0 auto;box-shadow:0 0 8px currentColor}
+  .mf-n{flex:1;font-weight:600}
+  .mf-c{font-size:11px;color:var(--dim)}
+  .eye{width:22px;height:22px;display:grid;place-items:center;border-radius:6px;color:var(--dim);
+    font-size:12px;line-height:1}
+  .eye:hover{background:rgba(255,255,255,.09);color:var(--txt)}
+  .mf.off{opacity:.5}
+  .mf:not(.open) .mf-b{display:none}
+  .mf-b{padding:0 6px 7px}
+  .pt{display:flex;align-items:center;gap:8px;padding:6px 9px;border-radius:8px;font-size:13px;
+    color:var(--dim);cursor:pointer;transition:.12s}
+  .pt:hover{background:rgba(255,255,255,.06);color:var(--txt)}
+  .pt .d{width:5px;height:5px;border-radius:50%;background:currentColor;flex:0 0 auto}
+  .pt.on{background:rgba(63,216,168,.15);color:var(--sel);font-weight:650}
+  #search{width:100%;margin:0 0 8px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel);color:var(--txt);font-size:13px;outline:none;font-family:inherit}
+  #search::placeholder{color:#5d6b7c}
+
+  #info{position:fixed;right:12px;top:62px;width:320px;max-width:calc(100vw - 24px);z-index:25;
+    background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:16px 16px 14px;
+    backdrop-filter:blur(16px);box-shadow:0 18px 50px rgba(0,0,0,.55);
+    opacity:0;transform:translateY(-10px);pointer-events:none;transition:.2s}
+  #info.show{opacity:1;transform:none;pointer-events:auto}
+  #info .x{position:absolute;top:9px;right:11px;width:26px;height:26px;border-radius:7px;display:grid;
+    place-items:center;color:var(--dim);font-size:17px;cursor:pointer}
+  #info .x:hover{background:rgba(255,255,255,.09);color:var(--txt)}
+  #info .h{display:flex;align-items:baseline;gap:9px}
+  #info h2{margin:0;font-size:23px;letter-spacing:2px;color:var(--sel)}
+  #info .py{font-size:12px;color:var(--dim);letter-spacing:.4px}
+  #info .mfname{font-size:12px;color:var(--warn);margin:3px 0 11px;letter-spacing:.4px}
+  #info dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 11px;font-size:13.2px;line-height:1.6}
+  #info dt{color:var(--dim);white-space:nowrap;padding-top:1px}
+  #info dd{margin:0}
+  #info .acts{display:flex;gap:8px;margin-top:13px}
+  #info .acts button{flex:1;border:1px solid var(--line);background:rgba(255,255,255,.04);
+    color:var(--txt);font-family:inherit;font-size:12.5px;padding:7px 0;border-radius:9px;cursor:pointer}
+  #info .acts button:hover{background:rgba(255,255,255,.09)}
+  #info .side{display:flex;gap:6px;margin-top:10px}
+  #info .side button{flex:1;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--dim);
+    font-family:inherit;font-size:12px;padding:6px 0;border-radius:8px;cursor:pointer}
+  #info .side button.on{background:rgba(63,216,168,.16);color:var(--sel);border-color:rgba(63,216,168,.4)}
+
+  #bar{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    z-index:20;display:flex;gap:4px;padding:6px;border-radius:14px;background:var(--panel);
+    border:1px solid var(--line);backdrop-filter:blur(14px);box-shadow:0 12px 34px rgba(0,0,0,.45);
+    max-width:calc(100vw - 16px);flex-wrap:wrap;justify-content:center}
+  #bar button{border:0;background:transparent;color:var(--dim);font-family:inherit;font-size:12.5px;
+    padding:8px 10px;border-radius:9px;cursor:pointer;white-space:nowrap;transition:.12s}
+  #bar button:hover{background:rgba(255,255,255,.07);color:var(--txt)}
+  #bar button.on{background:rgba(255,180,84,.16);color:var(--warn)}
+  #bar .sp{width:1px;background:var(--line);margin:5px 3px}
+
+  #quiz{position:fixed;left:50%;top:62px;transform:translateX(-50%);z-index:30;display:none;
+    background:var(--panel);border:1px solid rgba(255,180,84,.35);border-radius:14px;
+    padding:12px 16px;backdrop-filter:blur(14px);box-shadow:0 14px 40px rgba(0,0,0,.5);
+    text-align:center;max-width:calc(100vw - 24px)}
+  #quiz.show{display:block}
+  #quiz .q{font-size:13px;color:var(--dim);margin-bottom:4px}
+  #quiz .t{font-size:17px;font-weight:650}
+  #quiz .s{margin-top:9px;font-size:13.5px;min-height:20px}
+  #quiz .s.ok{color:var(--sel)} #quiz .s.no{color:#ff7b7b}
+  #quiz .score{font-size:11.5px;color:var(--dim);margin-top:6px}
+
+  #toast{position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    z-index:22;background:rgba(63,216,168,.16);border:1px solid rgba(63,216,168,.4);color:#9df1d6;
+    font-size:12.5px;padding:7px 14px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none;
+    white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+  #toast.show{opacity:1}
+  #hint{position:fixed;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:10;
+    font-size:11px;color:#566274;line-height:1.7;text-align:right;pointer-events:none}
+  #load{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:var(--bg);
+    color:var(--dim);font-size:13.5px;transition:opacity .35s}
+  #load.gone{opacity:0;pointer-events:none}
+  #credit{position:fixed;left:12px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:10;
+    font-size:10.5px;color:#4b5666;max-width:280px;line-height:1.5;pointer-events:auto}
+  #credit a{color:#5f7186}
+
+  @media (max-width:860px){
+    #burger{display:flex}
+    #side{transform:translateX(-102%);width:214px;background:rgba(11,15,20,.94);
+      backdrop-filter:blur(12px);border-right:1px solid var(--line)}
+    #side.open{transform:none}
+    #info{top:auto;bottom:calc(74px + env(safe-area-inset-bottom));right:8px;left:8px;width:auto;
+      max-height:46vh;overflow-y:auto;transform:translateY(12px)}
+    #info.show{transform:none}
+    #hint,#credit{display:none}
+    #bar button{padding:8px 9px;font-size:12px}
+  }
+</style>
+</head>
+<body>
+<div id="load">加载人体模型…</div>
+<div id="stage"></div>
+
+<div id="top">
+  <div id="burger">☰</div>
+  <div id="title">腧穴 <b id="cnt">0</b><small>拖一下就能转</small></div>
+</div>
+
+<div id="side"><input id="search" placeholder="搜穴名 / 拼音 / 代码" autocomplete="off"></div>
+
+<div id="info">
+  <div class="x" id="infoX">×</div>
+  <div class="h"><h2 id="iName">—</h2><span class="py" id="iPy"></span></div>
+  <div class="mfname" id="iMf"></div>
+  <dl>
+    <dt>定位</dt><dd id="iLoc"></dd>
+    <dt>主治</dt><dd id="iInd"></dd>
+    <dt>操作</dt><dd id="iOp"></dd>
+  </dl>
+  <div class="side" id="iSide"></div>
+  <div class="acts">
+    <button id="bPrev">上一个</button>
+    <button id="bNext">下一个</button>
+  </div>
+</div>
+
+<div id="quiz">
+  <div class="q" id="qzQ">点出这个穴位</div>
+  <div class="t" id="qzT">—</div>
+  <div class="s" id="qzS"></div>
+  <div class="score" id="qzScore"></div>
+</div>
+
+<div id="toast"></div>
+
+<div id="bar">
+  <button id="bSpin" class="on">自动旋转</button>
+  <button id="bLabel" class="on">标注</button>
+  <div class="sp"></div>
+  <button id="bLayers">层次</button>
+  <button id="bQuiz">考我</button>
+  <button id="bFront">正面</button>
+  <button id="bBack">背面</button>
+</div>
+
+<div id="hint">拖动旋转 · 双指/滚轮缩放<br>点圆点看定位</div>
+<div id="credit">人体与穴位坐标：<a href="https://github.com/Elwyn921/Acu361" target="_blank" rel="noopener">Acu361</a>（Purdue University，CC BY-SA 4.0）· 本页同为 CC BY-SA 4.0</div>
+
+<script src="assets/embedded.js"></script>
+<script type="importmap">
+{"imports":{
+  "three":"https://unpkg.com/three@0.169.0/build/three.module.js",
+  "three/addons/":"https://unpkg.com/three@0.169.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const MF = {
+  LU:{n:'手太阴肺经', c:'#8ab4f8'}, LI:{n:'手阳明大肠经', c:'#f4a261'},
+  ST:{n:'足阳明胃经', c:'#e9c46a'}, SP:{n:'足太阴脾经', c:'#f6bd60'},
+  HT:{n:'手少阴心经', c:'#e76f51'}, SI:{n:'手太阳小肠经', c:'#ef476f'},
+  BL:{n:'足太阳膀胱经', c:'#5b8def'}, KI:{n:'足少阴肾经', c:'#9a7bd0'},
+  PC:{n:'手厥阴心包经', c:'#c77dff'}, TE:{n:'手少阳三焦经', c:'#48cae4'},
+  GB:{n:'足少阳胆经', c:'#2a9d8f'}, LR:{n:'足厥阴肝经', c:'#7fc48b'},
+  GV:{n:'督脉', c:'#f2cc8f'}, CV:{n:'任脉', c:'#90be6d'},
+};
+
+/* ---------------- 场景 ---------------- */
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0f14);
+
+const camera = new THREE.PerspectiveCamera(30, innerWidth/innerHeight, .02, 40);
+const TARGET = new THREE.Vector3(0, 0.95, 0);
+camera.position.set(0, 1.15, 3.7);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.copy(TARGET);
+controls.enableDamping = true;
+controls.dampingFactor = .075;
+controls.minDistance = .18;
+controls.maxDistance = 5.5;
+controls.minPolarAngle = .05;
+controls.maxPolarAngle = Math.PI - .05;
+controls.autoRotate = true;
+controls.autoRotateSpeed = .7;
+controls.update();
+
+scene.add(new THREE.HemisphereLight(0xffe9c4, 0x1a2129, 1.3));
+const key = new THREE.DirectionalLight(0xfff3d8, 2.6); key.position.set(2.4, 3.6, 3.2); scene.add(key);
+const rim = new THREE.DirectionalLight(0x9fc8ff, 1.5); rim.position.set(-3.2, 1.8, -2.8); scene.add(rim);
+const fill = new THREE.DirectionalLight(0xffb877, .9); fill.position.set(-1.9, -.3, 2.4); scene.add(fill);
+const top = new THREE.DirectionalLight(0xffffff, .7); top.position.set(0, 5, 1); scene.add(top);
+// 简易环境反射（铜面的关键）
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envScene = new THREE.Scene();
+const envGeo = new THREE.SphereGeometry(6, 24, 16);
+const envMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  fragmentShader: `varying vec3 vP; void main(){
+    float t = clamp(vP.y/6.0*0.5+0.5, 0.0, 1.0);
+    vec3 warm = mix(vec3(0.28,0.20,0.10), vec3(0.95,0.86,0.66), smoothstep(0.25,0.95,t));
+    float s = smoothstep(0.55, 0.62, t) * (1.0 - smoothstep(0.62, 0.72, t));
+    gl_FragColor = vec4(warm + s*0.9, 1.0);
+  }`
+});
+envScene.add(new THREE.Mesh(envGeo, envMat));
+const envRT = pmrem.fromScene(envScene, 0.04);
+scene.environment = envRT.texture;
+
+const ring = new THREE.Mesh(new THREE.RingGeometry(.36, .372, 96),
+  new THREE.MeshBasicMaterial({color:0x2f8f74, transparent:true, opacity:.5, side:THREE.DoubleSide}));
+ring.rotation.x = -Math.PI/2; ring.position.y = .002; scene.add(ring);
+
+/* ---------------- 图层 ---------------- */
+const LAYERS = [
+  {key:'skin',   file:'assets/model/body.bin',   color:0x6a5528, opacity:1,   name:'铜人', bin:true},
+  {key:'muscle', file:'assets/model/muscle.glb', color:0xb5533f, opacity:.42, name:'肌肉'},
+  {key:'bone',   file:'assets/model/bone.glb',   color:0xe0cb9e, opacity:.55, name:'骨骼'},
+  {key:'vessel', file:'assets/model/vessel.glb', color:0x8e2f24, opacity:.9,  name:'血管'},
+  {key:'nerve',  file:'assets/model/nerve.glb',  color:0xe8c547, opacity:.7,  name:'神经'},
+  {key:'organ',  file:'assets/model/organ.glb',  color:0xb35d8a, opacity:.75, name:'脏器'},
+];
+// 贴合短裤：自己从皮肤网格裁的（不参与层次切换）
+async function loadShorts(){
+  const buf = await (await fetch('assets/model/shorts.bin')).arrayBuffer();
+  const dv = new DataView(buf);
+  const vc = dv.getUint32(0, true), ic = dv.getUint32(4, true);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buf, 8, vc*3), 3));
+  geo.setIndex(new THREE.BufferAttribute(new Uint32Array(buf, 8 + vc*12, ic*3), 1));
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    color: 0x24323f, roughness: .95, metalness: .02, side: THREE.DoubleSide,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  m.scale.setScalar(0.001);
+  scene.add(m);
+  loaded.shorts = m;
+  return m;
+}
+const loaded = {};
+const failed = [];
+let layerMode = 'skin';          // 'skin' = 只看皮肤；'xray' = 皮透看内层；其他=单独看
+let innerOn = { muscle:false, bone:true, vessel:true, nerve:false, organ:true };
+
+const gltfLoader = new GLTFLoader();
+function loadLayer(cfg){
+  if (cfg.bin) return loadBinLayer(cfg);
+  return new Promise(res => {
+    gltfLoader.load(cfg.file, g => {
+      const root = g.scene;
+      // 剔掉生殖相关的结构
+      const HIDE = ['penis', 'testis', 'scrot', 'prostat', 'epididym', 'seminal',
+                    'urethra', 'spermatic', 'pampiniform', 'corpus cavernosum',
+                    'corpus spongiosum', 'glans', 'genital'];
+      root.traverse(o => {
+        const nm = (o.name || '').toLowerCase();
+        if (nm && HIDE.some(k => nm.includes(k))) { o.visible = false; o.userData.hidden = true; return; }
+        if (o.isMesh && o.geometry && o.geometry.attributes && o.geometry.attributes.position){
+          o.material = o.material && o.material.clone() || new THREE.MeshStandardMaterial();
+          if (o.material.color) o.material.color.set(cfg.color);
+          o.material = new THREE.MeshStandardMaterial({
+            color: cfg.color, roughness:.72, metalness:.02,
+            transparent: cfg.opacity < 1, opacity: cfg.opacity,
+            side: THREE.FrontSide, depthWrite: cfg.opacity > .9,
+          });
+          o.frustumCulled = true;
+        }
+      });
+      root.visible = false;
+      root.scale.setScalar(0.001);   // 源模型单位是毫米，缩到米
+      scene.add(root);
+      loaded[cfg.key] = root;
+      if (window.__ready) applyLayers();
+      res();
+    }, undefined, err => { console.warn('layer fail', cfg.key, err); failed.push(cfg.key); res(); });
+  });
+}
+
+function buildSkinMesh(buf){
+  const dv = new DataView(buf);
+  const vc = dv.getUint32(0, true), ic = dv.getUint32(4, true);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buf.slice(8, 8 + vc*12)), 3));
+  geo.setIndex(new THREE.BufferAttribute(new Uint32Array(buf.slice(8 + vc*12, 8 + vc*12 + ic*12)), 1));
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    color: 0x6a5528, roughness:.48, metalness:.68, side: THREE.FrontSide }));
+  m.scale.setScalar(0.001);
+  scene.add(m);
+  loaded.skin = m;
+  return m;
+}
+
+function buildSkinFromEmbedded(E){
+  const nv = E.vc * 3, ni = E.ic * 3;
+  const raw = atob(E.pos);
+  const posArr = new Float32Array(nv);
+  for (let i = 0; i < nv; i++){
+    const lo = raw.charCodeAt(i*2), hi = raw.charCodeAt(i*2+1);
+    let v = lo | (hi << 8);
+    if (v & 0x8000) v -= 0x10000;
+    posArr[i] = v * 0.001;                 // 毫米 -> 米
+  }
+  const rawI = atob(E.idx);
+  const idxArr = new Uint32Array(ni);
+  for (let i = 0; i < ni; i++){
+    idxArr[i] = rawI.charCodeAt(i*2) | (rawI.charCodeAt(i*2+1) << 8);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+  geo.setIndex(new THREE.BufferAttribute(idxArr, 1));
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    color: 0x6a5528, roughness:.48, metalness:.68, side: THREE.FrontSide }));
+  scene.add(m);
+  loaded.skin = m;
+  return m;
+}
+
+function loadBinLayer(cfg){
+  if (window.__EMBEDDED && cfg.key === 'skin') return Promise.resolve(buildSkinFromEmbedded(window.__EMBEDDED));
+  return fetch(cfg.file).then(r => r.arrayBuffer()).then(buf => {
+    const dv = new DataView(buf);
+    const vc = dv.getUint32(0, true), ic = dv.getUint32(4, true);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buf.slice(8, 8 + vc*12)), 3));
+    geo.setIndex(new THREE.BufferAttribute(new Uint32Array(buf.slice(8 + vc*12, 8 + vc*12 + ic*12)), 1));
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+      color: cfg.color, roughness:.48, metalness:.68, side: THREE.FrontSide,
+      envMapIntensity: 1.2, flatShading: false }));
+    m.scale.setScalar(0.001);
+    m.visible = false;
+    scene.add(m);
+    loaded[cfg.key] = m;
+    if (window.__ready) applyLayers();
+  });
+}
+
+/* ---------------- 穴位 ---------------- */
+let ACU = [];
+const dots = [];       // {rec, side, mesh, pos}
+const labelLayer = document.createElement('div');
+labelLayer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:8;overflow:hidden';
+document.body.appendChild(labelLayer);
+
+const dotGeo = new THREE.SphereGeometry(.0078, 14, 12);
+const haloGeo = new THREE.RingGeometry(.010, .013, 20);
+
+function buildDots(){
+  for (const rec of ACU){
+    for (const side in rec.pos){
+      const p = new THREE.Vector3().fromArray(rec.pos[side]);
+      const col = new THREE.Color(MF[rec.mf]?.c || '#ffffff');
+      const mat = new THREE.MeshBasicMaterial({color: col.clone().lerp(new THREE.Color(0xffffff), .45),
+        toneMapped: false});
+      const m = new THREE.Mesh(dotGeo, mat);
+      m.position.copy(p);
+      const glowGeo = new THREE.SphereGeometry(.0086, 12, 10);
+      const halo = new THREE.Mesh(glowGeo, new THREE.MeshBasicMaterial({
+        color: col, transparent: true, opacity: .22, depthWrite: false,
+        blending: THREE.AdditiveBlending }));
+      halo.position.copy(p);
+      scene.add(halo);
+      m.userData.halo = halo;
+      m.userData.ref = {rec, side};
+      scene.add(m);
+      dots.push({rec, side, mesh:m, pos:p});
+      rec._dots = rec._dots || {};
+      rec._dots[side] = m;
+    }
+    // 标签
+    const el = document.createElement('div');
+    el.textContent = rec.zh;
+    el.style.cssText = `position:absolute;left:0;top:0;transform:translate(-50%,-50%);
+      font-size:12px;line-height:1;padding:3px 6px;border-radius:5px;white-space:nowrap;
+      color:${MF[rec.mf]?.c || '#fff'};background:rgba(8,12,16,.78);opacity:0;visibility:hidden;
+      font-weight:600;letter-spacing:.3px;border:1px solid ${MF[rec.mf]?.c || '#fff'}55;
+      box-shadow:0 1px 8px rgba(0,0,0,.6)`;
+    labelLayer.appendChild(el);
+    rec._label = el;
+  }
+  document.getElementById('cnt').textContent = ACU.length;
+}
+
+/* ---------------- 侧栏 ---------------- */
+const sideEl = document.getElementById('side');
+const mfState = {};
+let filterText = '';
+function buildSidebar(){
+  const groups = {};
+  for (const a of ACU) (groups[a.mf] = groups[a.mf] || []).push(a);
+  sideEl.querySelectorAll('.mf').forEach(e => e.remove());
+  let first = true;
+  for (const mf of Object.keys(MF)){
+    if (!groups[mf]) continue;
+    mfState[mf] = mfState[mf] || {open:first, on:true};
+    first = false;
+    const box = document.createElement('div');
+    box.className = 'mf' + (mfState[mf].open ? ' open' : '') + (mfState[mf].on ? '' : ' off');
+    box.dataset.mf = mf;
+    const head = document.createElement('div');
+    head.className = 'mf-h';
+    head.innerHTML = `<span class="sw" style="background:${MF[mf].c};color:${MF[mf].c}"></span>
+      <span class="mf-n">${MF[mf].n}</span><span class="mf-c">${groups[mf].length}</span>
+      <span class="eye">◉</span>`;
+    const body = document.createElement('div');
+    body.className = 'mf-b';
+    for (const a of groups[mf]){
+      const row = document.createElement('div');
+      row.className = 'pt';
+      row.innerHTML = `<span class="d"></span><span>${a.zh}</span>`;
+      row.onclick = (e) => { e.stopPropagation(); selectAcu(a, true); };
+      body.appendChild(row);
+      a._row = row;
+      a._box = box;
+    }
+    head.onclick = (e) => {
+      if (e.target.classList.contains('eye')){ toggleMf(mf); return; }
+      mfState[mf].open = !mfState[mf].open;
+      box.classList.toggle('open', mfState[mf].open);
+    };
+    box.appendChild(head); box.appendChild(body);
+    sideEl.appendChild(box);
+  }
+}
+function toggleMf(mf){
+  mfState[mf].on = !mfState[mf].on;
+  for (const a of ACU) if (a.mf === mf){
+    for (const s in (a._dots||{})) a._dots[s].visible = mfState[mf].on;
+    if (a._box) a._box.classList.toggle('off', !mfState[mf].on);
+  }
+  updateLabels();
+}
+document.getElementById('search').addEventListener('input', e => {
+  filterText = e.target.value.trim().toLowerCase();
+  for (const a of ACU){
+    const hit = !filterText || a.zh.includes(filterText) || a.code.toLowerCase().includes(filterText) ||
+                a.py.toLowerCase().includes(filterText);
+    if (a._row) a._row.style.display = hit ? '' : 'none';
+  }
+});
+
+/* ---------------- 选中 ---------------- */
+let selected = null, curSide = 'R';
+const infoEl = document.getElementById('info');
+function selectAcu(a, focus){
+  selected = a;
+  document.getElementById('iName').textContent = a.zh;
+  document.getElementById('iPy').textContent = a.py;
+  document.getElementById('iMf').textContent = MF[a.mf]?.n || a.mf;
+  document.getElementById('iLoc').textContent = a.loc;
+  document.getElementById('iInd').textContent = a.ind;
+  document.getElementById('iOp').textContent = a.op;
+  infoEl.classList.add('show');
+  for (const b of ACU){
+    if (b._row) b._row.classList.toggle('on', b === a);
+    for (const s in (b._dots||{})) { const d=b._dots[s]; d.scale.setScalar(b === a ? 2.2 : 1); if (d.userData.halo) d.userData.halo.scale.setScalar(b === a ? 1.9 : 1); }
+  }
+  // 左右侧切换
+  const sb = document.getElementById('iSide');
+  sb.innerHTML = '';
+  const sides = Object.keys(a.pos);
+  if (sides.length > 1){
+    for (const s of sides){
+      const btn = document.createElement('button');
+      btn.textContent = s === 'L' ? '左 侧' : '右 侧';
+      btn.className = s === curSide ? 'on' : '';
+      btn.onclick = () => { curSide = s; selectAcu(a, true); };
+      sb.appendChild(btn);
+    }
+  }
+  if (focus){
+    const p = new THREE.Vector3().fromArray(a.pos[a.pos[curSide] ? curSide : sides[0]]);
+    const isLimb = p.y < 0.95 || Math.abs(p.x) > 0.18;
+    const isHead = p.y > 1.55 && Math.abs(p.x) > 0.06 && p.z < 0;
+    const dist = isLimb ? .55 : (p.y > 1.62 ? .58 : .95);
+    const elev = isLimb ? .10 : (p.y > 1.62 ? .05 : .18);
+    controls.autoRotate = false; document.getElementById('bSpin').classList.remove('on');
+    const lookY = isLimb ? p.y : Math.min(Math.max(p.y, .9), 1.35);
+    const back = p.z < -0.02;
+    flyTo(new THREE.Vector3(
+      (isLimb ? Math.sign(p.x) * .35 : 0),
+      lookY + dist * elev + .02,
+      (back ? -1 : 1) * dist
+    ), new THREE.Vector3(isLimb ? p.x * .8 : 0, lookY, 0));
+  }
+}
+document.getElementById('infoX').onclick = () => {
+  infoEl.classList.remove('show'); selected = null;
+  for (const b of ACU){
+    if (b._row) b._row.classList.remove('on');
+    for (const s in (b._dots||{})) b._dots[s].scale.setScalar(1);
+  }
+};
+let flyAnim = null;
+function flyTo(camPos, tgt){
+  flyAnim = {t:0, dur:.55, c0:camera.position.clone(), c1:camPos.clone(),
+             t0:controls.target.clone(), t1:tgt.clone()};
+}
+function step(i){
+  const idx = ACU.indexOf(selected), n = ACU.length;
+  selectAcu(ACU[((idx < 0 ? 0 : idx) + i + n) % n], true);
+}
+document.getElementById('bPrev').onclick = () => step(-1);
+document.getElementById('bNext').onclick = () => step(1);
+
+/* ---------------- 标签 ---------------- */
+let showLabels = true;
+const v3 = new THREE.Vector3(), _v = new THREE.Vector3();
+function updateLabels(){
+  const w = innerWidth, h = innerHeight;
+  const camDir = new THREE.Vector3(); camera.getWorldDirection(camDir);
+  const buf = [];
+  for (const d of dots){
+    const el = d.rec._label;
+    if (!el) continue;
+    if (!showLabels || !mfState[d.rec.mf]?.on){ el.style.visibility = 'hidden'; continue; }
+    // 只在"朝向相机那一面"显示：取该点相对身体中轴的朝外方向
+    const p = d.mesh.position;
+    const cx = Math.abs(p.x) > 0.10 ? p.x * 0.86 : 0;   // 四肢按肢体轴线，躯干按中线
+    let ox = p.x - cx, oz = p.z;
+    const on = Math.hypot(ox, oz) || 1;
+    ox /= on; oz /= on;
+    _v.copy(p).sub(camera.position).normalize();
+    const facing = ox * _v.x + oz * _v.z;               // <0 表示朝相机
+    if (facing > -0.12){ el.style.visibility = 'hidden'; continue; }
+    v3.copy(p).project(camera);
+    if (v3.z > 1 || v3.z < -1){ el.style.visibility = 'hidden'; continue; }
+    buf.push({d, el, x:(v3.x*.5+.5)*w, y:(-v3.y*.5+.5)*h, front:true});
+  }
+  buf.sort((a,b) => a.y - b.y);
+  // 选中项优先，其次按屏幕位置从上到下
+  const placed = [];
+  for (const it of buf){
+    const isSel = selected === it.d;
+    let crowded = 0;
+    for (const p of placed){
+      if (Math.abs(p.x - it.x) < 42 && Math.abs(p.y - it.y) < 19) crowded++;
+    }
+    // 密集处只保留 3 个标签，选中的永远留
+    if (!isSel && crowded >= 1){ it.el.style.visibility = 'hidden'; continue; }
+    let dy = 0;
+    for (const p of placed){
+      if (Math.abs(p.x - it.x) < 34 && Math.abs((p.y + p.dy) - (it.y + dy)) < 14)
+        dy = (p.y + p.dy) - it.y + 14;
+    }
+    it.dy = dy;
+    if (isSel) placed.unshift(it); else placed.push(it);
+  }
+  for (const it of buf){
+    const isSel = selected === it.d;
+    if (it.dy === undefined){ it.el.style.visibility = 'hidden'; continue; }
+    it.el.style.visibility = 'visible';
+    it.el.style.transform = `translate(-50%,-50%) translate(${it.x}px,${it.y + it.dy}px) translate(0,-12px)`;
+    it.el.style.opacity = isSel ? 1 : .95;
+    if (isSel){ it.el.style.background = '#f4f7fa'; it.el.style.color = '#0b0f14'; }
+    else { it.el.style.background = 'rgba(8,12,16,.78)'; it.el.style.color = MF[it.d.rec.mf]?.c || '#fff'; }
+  }
+}
+
+/* ---------------- 点选 ---------------- */
+const ndc = new THREE.Vector2();
+const raycaster = new THREE.Raycaster();
+let down = null;
+renderer.domElement.addEventListener('pointerdown', e => { down = {x:e.clientX, y:e.clientY, t:performance.now()}; });
+renderer.domElement.addEventListener('click', e => {
+  if (down){
+    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+    const dt = performance.now() - down.t;
+    down = null;
+    if (moved > 6 || dt > 600) return;
+  }
+  if (quizMode){ quizPick(e.clientX, e.clientY); return; }
+  pick(e.clientX, e.clientY);
+});
+function nearestDot(cx, cy, limit){
+  ndc.x = (cx/innerWidth)*2-1; ndc.y = -(cy/innerHeight)*2+1;
+  raycaster.setFromCamera(ndc, camera);
+  let best = null, bd = 1e9;
+  for (const d of dots){
+    if (!mfState[d.rec.mf]?.on) continue;
+    const dist = raycaster.ray.distanceToPoint(d.mesh.position);
+    if (dist < bd){ bd = dist; best = d; }
+  }
+  return {best, bd, limit};
+}
+function pick(cx, cy){
+  const {best, bd, limit} = nearestDot(cx, cy, .35);
+  if (best && bd < .03*(camera.position.distanceTo(controls.target)/1.2)){
+    curSide = best.side; selectAcu(best.rec, false);
+    return;
+  }
+  infoEl.classList.remove('show');
+}
+
+/* ---------------- 考试 ---------------- */
+let quizMode = false, quizTarget = null, qRight = 0, qTotal = 0;
+const quizEl = document.getElementById('quiz');
+document.getElementById('bQuiz').onclick = () => {
+  quizMode = !quizMode;
+  document.getElementById('bQuiz').classList.toggle('on', quizMode);
+  quizEl.classList.toggle('show', quizMode);
+  if (quizMode){
+    infoEl.classList.remove('show'); selected = null;
+    showLabels = false; document.getElementById('bLabel').classList.remove('on');
+    qRight = 0; qTotal = 0;
+    nextQuiz();
+  } else quizTarget = null;
+  updateLabels();
+};
+function nextQuiz(){
+  const pool = ACU.filter(a => mfState[a.mf]?.on);
+  if (!pool.length) return;
+  quizTarget = pool[Math.floor(Math.random() * pool.length)];
+  const sides = Object.keys(quizTarget.pos);
+  curSide = sides.length > 1 ? (Math.random() < .5 ? 'L' : 'R') : sides[0];
+  document.getElementById('qzT').textContent = quizTarget.zh;
+  document.getElementById('qzQ').textContent = `${MF[quizTarget.mf]?.n || ''} · 点出它在身上的位置`;
+  document.getElementById('qzS').textContent = '';
+  document.getElementById('qzS').className = 's';
+  document.getElementById('qzScore').textContent = `答对 ${qRight} / ${qTotal}`;
+}
+function quizPick(cx, cy){
+  if (!quizTarget) return;
+  const {best, bd} = nearestDot(cx, cy, 0);
+  const s = document.getElementById('qzS');
+  const tol = .03 * (camera.position.distanceTo(controls.target) / 1.2);
+  if (best && bd < tol){
+    qTotal++;
+    if (best.rec === quizTarget){
+      qRight++;
+      s.textContent = `✓ 对了 · ${best.rec.zh}：${best.rec.loc.split('。')[0]}。`;
+      s.className = 's ok';
+      setTimeout(() => { if (quizMode) nextQuiz(); }, 1300);
+    } else {
+      s.textContent = `✗ 这里其实是 ${best.rec.zh}，再找找。`;
+      s.className = 's no';
+    }
+    document.getElementById('qzScore').textContent = `答对 ${qRight} / ${qTotal}`;
+  } else {
+    s.textContent = '没点中穴位，靠近一点。';
+    s.className = 's no';
+  }
+}
+
+/* ---------------- 工具条 ---------------- */
+document.getElementById('bSpin').onclick = e => {
+  controls.autoRotate = !controls.autoRotate;
+  e.currentTarget.classList.toggle('on', controls.autoRotate);
+};
+document.getElementById('bLabel').onclick = e => {
+  showLabels = !showLabels;
+  e.currentTarget.classList.toggle('on', showLabels);
+  updateLabels();
+};
+document.getElementById('bFront').onclick = () => {
+  controls.autoRotate = false; document.getElementById('bSpin').classList.remove('on');
+  flyTo(new THREE.Vector3(0, 1.15, 3.65), new THREE.Vector3(0, .95, 0));
+};
+document.getElementById('bBack').onclick = () => {
+  controls.autoRotate = false; document.getElementById('bSpin').classList.remove('on');
+  flyTo(new THREE.Vector3(0, 1.15, -3.65), new THREE.Vector3(0, .95, 0));
+};
+
+function applyLayers(){
+  const roots = Object.keys(loaded).map(k => loaded[k]).filter(Boolean);
+  const setMat = (root, fn) => {
+    if (!root) return;
+    root.traverse(o => { if (o.isMesh && o.material && !o.userData.hidden) fn(o.material); });
+  };
+  const vis = (root, v) => { if (root) root.visible = v; };
+  const s = loaded.skin;
+  vis(loaded.shorts, true);
+  if (layerMode === 'skin'){
+    vis(s, true); setMat(s, m => { m.transparent = false; m.opacity = 1; m.depthWrite = true; });
+    for (const k of ['muscle','bone','vessel','nerve','organ']) vis(loaded[k], false);
+  } else if (layerMode === 'xray'){
+    vis(s, true); setMat(s, m => { m.transparent = true; m.opacity = .13; m.depthWrite = false; });
+    for (const k in innerOn) vis(loaded[k], innerOn[k]);
+  } else {
+    if (s) s.visible = false;
+    for (const k of ['muscle','bone','vessel','nerve','organ']) vis(loaded[k], k === layerMode);
+  }
+}
+const ORDER = ['skin', 'xray', 'bone', 'vessel', 'muscle', 'organ', 'nerve'];
+const loadingLayer = {};
+async function ensureLayer(key){
+  if (!key || key === 'skin' || key === 'xray' || loaded[key] || loadingLayer[key]) return;
+  const cfg = LAYERS.find(l => l.key === key);
+  if (!cfg) return;
+  loadingLayer[key] = true;
+  toast('正在加载' + cfg.name + '…');
+  await loadLayer(cfg);
+  loadingLayer[key] = false;
+  if (loaded[key]) applyLayers();
+  else toast('这一层没加载上（本地双击模式下读不了大文件）');
+}
+
+document.getElementById('bLayers').onclick = async () => {
+  layerMode = ORDER[(ORDER.indexOf(layerMode) + 1) % ORDER.length];
+  applyLayers();
+  if (layerMode !== 'skin' && layerMode !== 'xray'){
+    await ensureLayer(layerMode);
+    if (layerMode === 'xray'){
+      await ensureLayer('bone'); await ensureLayer('vessel');
+      applyLayers();
+    }
+  }
+  toast(layerMode === 'skin' ? '层次：只看皮肤' : layerMode === 'xray' ? '层次：透皮看内层' :
+        '层次：' + (LAYERS.find(l => l.key === layerMode)?.name || layerMode));
+};
+
+const toastEl = document.getElementById('toast');
+let toastT = null;
+function toast(msg){
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => toastEl.classList.remove('show'), 1400);
+}
+document.getElementById('burger').onclick = () => sideEl.classList.toggle('open');
+
+/* ---------------- 启动 ---------------- */
+addEventListener('resize', () => {
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+window.__dbg = {loaded, applyLayers, layerMode: () => layerMode};
+async function boot(){
+  window.__ready = true;
+  const acuPromise = (window.__EMBEDDED && window.__EMBEDDED.acupoints)
+      ? Promise.resolve(window.__EMBEDDED.acupoints)
+      : fetch('assets/acupoints.json').then(r => r.json());
+  const [acu] = await Promise.all([acuPromise, loadLayer(LAYERS[0])]);
+  ACU = acu.points;
+  buildDots();
+  buildSidebar();
+  applyLayers();
+  document.getElementById('load').classList.add('gone');
+  requestAnimationFrame(animate);
+}
+
+const clock = new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), .05);
+  if (flyAnim){
+    flyAnim.t += dt;
+    const u = Math.min(1, flyAnim.t / flyAnim.dur);
+    const e = u < .5 ? 2*u*u : 1 - Math.pow(-2*u + 2, 2)/2;
+    camera.position.lerpVectors(flyAnim.c0, flyAnim.c1, e);
+    controls.target.lerpVectors(flyAnim.t0, flyAnim.t1, e);
+    if (u >= 1) flyAnim = null;
+  }
+  controls.update();
+  updateLabels();
+  renderer.render(scene, camera);
+}
+boot();
+</script>
+</body>
+</html>

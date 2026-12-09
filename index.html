@@ -350,10 +350,37 @@ function buildSkinFromEmbedded(E){
   geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
   geo.setIndex(new THREE.BufferAttribute(idxArr, 1));
   geo.computeVertexNormals();
-  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-    color: 0x6a5528, roughness:.48, metalness:.68, side: THREE.FrontSide }));
+  const skinMat = new THREE.MeshStandardMaterial({
+    color: 0x6a5528, roughness:.48, metalness:.68, side: THREE.FrontSide });
+  const m = new THREE.Mesh(geo, skinMat);
   scene.add(m);
   loaded.skin = m;
+
+  // 胯部同色罩片：把压平后的裆部盖成一片连续曲面
+  if (false && E.trunk){
+    const T = E.trunk;
+    const tp = new Float32Array(T.vc * 3);
+    const tr = atob(T.pos);
+    for (let i = 0; i < tp.length; i++){
+      const lo = tr.charCodeAt(i*2), hi = tr.charCodeAt(i*2+1);
+      let v = lo | (hi << 8);
+      if (v & 0x8000) v -= 0x10000;
+      tp[i] = v * 0.001;
+    }
+    const ti = new Uint32Array(T.ic * 3);
+    const trI = atob(T.idx);
+    for (let i = 0; i < ti.length; i++){
+      ti[i] = trI.charCodeAt(i*2) | (trI.charCodeAt(i*2+1) << 8);
+    }
+    const tg = new THREE.BufferGeometry();
+    tg.setAttribute('position', new THREE.BufferAttribute(tp, 3));
+    tg.setIndex(new THREE.BufferAttribute(ti, 1));
+    tg.computeVertexNormals();
+    const trunk = new THREE.Mesh(tg, new THREE.MeshStandardMaterial({
+      color: 0x35424c, roughness:.78, metalness:.22, side: THREE.FrontSide }));
+    trunk.renderOrder = 1;
+    m.add(trunk);
+  }
   return m;
 }
 

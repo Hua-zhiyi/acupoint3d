@@ -834,6 +834,68 @@ function animate(){
   renderer.render(scene, camera);
 }
 boot();
+
+/* ---------------- 信息卡 / 答题卡 可拖动 ---------------- */
+(function(){
+  const KEY = 'acu_panel_pos_v1';
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch(e){}
+  const clamp = (v, max) => Math.max(4, Math.min(v, max - 30));
+
+  function place(el, s){
+    el.style.left = clamp(s.x, innerWidth) + 'px';
+    el.style.top = clamp(s.y, innerHeight) + 'px';
+    el.style.right = 'auto';
+    el.style.bottom = 'auto';
+    el.style.transform = 'none';
+    if (s.w) el.style.width = Math.min(s.w, innerWidth - 8) + 'px';
+  }
+
+  function makeDraggable(el, id){
+    if (!el) return;
+    if (saved[id]) place(el, saved[id]);
+    let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
+    el.style.touchAction = 'none';
+    el.style.cursor = 'grab';
+
+    el.addEventListener('pointerdown', e => {
+      if (e.target.closest('button, a, input')) return;
+      const r = el.getBoundingClientRect();
+      el.style.left = r.left + 'px';
+      el.style.top = r.top + 'px';
+      el.style.right = 'auto';
+      el.style.bottom = 'auto';
+      el.style.transform = 'none';
+      el.style.width = r.width + 'px';
+      dragging = true; sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top;
+      el.style.cursor = 'grabbing';
+      try { el.setPointerCapture(e.pointerId); } catch(err){}
+    });
+    el.addEventListener('pointermove', e => {
+      if (!dragging) return;
+      el.style.left = clamp(ox + e.clientX - sx, innerWidth) + 'px';
+      el.style.top = clamp(oy + e.clientY - sy, innerHeight) + 'px';
+    });
+    const stop = () => {
+      if (!dragging) return;
+      dragging = false;
+      el.style.cursor = 'grab';
+      saved[id] = { x: parseFloat(el.style.left), y: parseFloat(el.style.top), w: parseFloat(el.style.width) };
+      try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch(err){}
+    };
+    el.addEventListener('pointerup', stop);
+    el.addEventListener('pointercancel', stop);
+    // 双击复位
+    el.addEventListener('dblclick', () => {
+      delete saved[id];
+      el.style.cssText = el.style.cssText.replace(/(left|top|right|bottom|transform|width):[^;]+;?/g, '');
+      try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch(err){}
+    });
+  }
+
+  makeDraggable(document.getElementById('info'), 'info');
+  makeDraggable(document.getElementById('quiz'), 'quiz');
+})();
 </script>
 </body>
 </html>

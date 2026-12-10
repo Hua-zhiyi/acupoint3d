@@ -142,9 +142,9 @@
   <div class="h"><h2 id="iName">—</h2><span class="py" id="iPy"></span></div>
   <div class="mfname" id="iMf"></div>
   <dl>
-    <dt>定位</dt><dd id="iLoc"></dd>
-    <dt>主治</dt><dd id="iInd"></dd>
-    <dt>操作</dt><dd id="iOp"></dd>
+    <dt id="dtLoc">定位</dt><dd id="iLoc"></dd>
+    <dt id="dtInd">主治</dt><dd id="iInd"></dd>
+    <dt id="dtOp">操作</dt><dd id="iOp"></dd>
   </dl>
   <div class="side" id="iSide"></div>
   <div class="acts">
@@ -411,7 +411,7 @@ const labelLayer = document.createElement('div');
 labelLayer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:8;overflow:hidden';
 document.body.appendChild(labelLayer);
 
-const dotGeo = new THREE.SphereGeometry(.0078, 14, 12);
+const dotGeo = new THREE.SphereGeometry(.0046, 12, 10);
 const haloGeo = new THREE.RingGeometry(.010, .013, 20);
 
 function buildDots(){
@@ -423,7 +423,7 @@ function buildDots(){
         toneMapped: false});
       const m = new THREE.Mesh(dotGeo, mat);
       m.position.copy(p);
-      const glowGeo = new THREE.SphereGeometry(.0086, 12, 10);
+      const glowGeo = new THREE.SphereGeometry(.0052, 12, 10);
       const halo = new THREE.Mesh(glowGeo, new THREE.MeshBasicMaterial({
         color: col, transparent: true, opacity: .22, depthWrite: false,
         blending: THREE.AdditiveBlending }));
@@ -516,9 +516,15 @@ function selectAcu(a, focus){
   document.getElementById('iName').textContent = a.zh;
   document.getElementById('iPy').textContent = a.py;
   document.getElementById('iMf').textContent = MF[a.mf]?.n || a.mf;
-  document.getElementById('iLoc').textContent = a.loc;
-  document.getElementById('iInd').textContent = a.ind;
-  document.getElementById('iOp').textContent = a.op;
+  const put = (dt, dd, v) => {
+    const d = document.getElementById(dt), x = document.getElementById(dd);
+    d.style.display = v ? '' : 'none';
+    x.style.display = v ? '' : 'none';
+    x.textContent = v || '';
+  };
+  put('dtLoc', 'iLoc', a.loc || '（定位文本待补）');
+  put('dtInd', 'iInd', a.ind);
+  put('dtOp', 'iOp', a.op);
   infoEl.classList.add('show');
   for (const b of ACU){
     if (b._row) b._row.classList.toggle('on', b === a);
@@ -582,7 +588,7 @@ function updateLabels(){
   for (const d of dots){
     const el = d.rec._label;
     if (!el) continue;
-    if (!showLabels || !mfState[d.rec.mf]?.on){ el.style.visibility = 'hidden'; continue; }
+    if (!showLabels || !mfState[d.rec.mf]?.on || !mfState[d.rec.mf]?.open){ el.style.visibility = 'hidden'; continue; }
     // 只在"朝向相机那一面"显示：取该点相对身体中轴的朝外方向
     const p = d.mesh.position;
     const cx = Math.abs(p.x) > 0.10 ? p.x * 0.86 : 0;   // 四肢按肢体轴线，躯干按中线

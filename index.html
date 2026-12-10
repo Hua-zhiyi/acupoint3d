@@ -588,7 +588,7 @@ function updateLabels(){
   for (const d of dots){
     const el = d.rec._label;
     if (!el) continue;
-    if (!showLabels || !mfState[d.rec.mf]?.on || !mfState[d.rec.mf]?.open){ el.style.visibility = 'hidden'; continue; }
+    if (!showLabels || !mfState[d.rec.mf]?.on){ el.style.visibility = 'hidden'; continue; }
     // 只在"朝向相机那一面"显示：取该点相对身体中轴的朝外方向
     const p = d.mesh.position;
     const cx = Math.abs(p.x) > 0.10 ? p.x * 0.86 : 0;   // 四肢按肢体轴线，躯干按中线
